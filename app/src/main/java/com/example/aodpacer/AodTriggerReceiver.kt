@@ -5,45 +5,41 @@ import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.app.NotificationCompat
-import androidx.core.app.Person
 
 class AodTriggerReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        // Cek lagi apakah benar-benar charging (Double Check)
         if (AodUtil.isCharging(context)) {
-            sendDiscordStyleNotification(context)
-            // Jadwalkan putaran berikutnya
+            sendNotification(context)
             AodUtil.scheduleNext(context)
         } else {
-            // Jika ternyata tidak charging (misal glitch), matikan loop
+            Log.d("AOD_PACER", "Not charging, stopping loop.")
             AodUtil.stopLoop(context)
         }
     }
 
-    private fun sendDiscordStyleNotification(context: Context) {
+    private fun sendNotification(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
-        val channelId = "aod_pacer_discord_mode"
+        val channelId = "aod_pacer_charging"
+        val timeout = 5000L
+        val title = "Charging..."
 
-        val channel = NotificationChannel(channelId, "Battery Sync", NotificationManager.IMPORTANCE_HIGH).apply {
+        val channel = NotificationChannel(channelId, "Charging", NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null)
             enableVibration(false)
             lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
         }
         manager.createNotificationChannel(channel)
 
-        val person = Person.Builder().setName("System").build()
-        val style = NotificationCompat.MessagingStyle(person)
-            .addMessage("Syncing...", System.currentTimeMillis(), person)
-
         val notification = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(android.R.drawable.ic_lock_idle_charging)
-            .setStyle(style)
+            .setContentTitle(title)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setTimeoutAfter(2000)
+            .setTimeoutAfter(timeout)
             .build()
 
         manager.notify(777, notification)

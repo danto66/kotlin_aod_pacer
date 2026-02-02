@@ -10,21 +10,20 @@ import android.util.Log
 
 object AodUtil {
 
-    // Fungsi untuk memulai Loop
     fun startLoop(context: Context) {
+        if (isRunning(context)) return
         Log.d("AOD_PACER", "Starting Loop...")
-        // 1. Kirim sinyal eksekusi SEKARANG juga (tanpa menunggu)
+
         val intent = Intent(context, AodTriggerReceiver::class.java)
         context.sendBroadcast(intent)
     }
 
-    // Fungsi untuk mematikan Loop (Saat cabut charger)
     fun stopLoop(context: Context) {
         Log.d("AOD_PACER", "Stopping Loop...")
+
         val am = context.getSystemService(AlarmManager::class.java)
         val intent = Intent(context, AodTriggerReceiver::class.java)
 
-        // Buat PendingIntent yang SAMA PERSIS dengan yang dibuat saat schedule
         val pi = PendingIntent.getBroadcast(
             context,
             0,
@@ -32,19 +31,30 @@ object AodUtil {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Batalkan Alarm
         am.cancel(pi)
         pi.cancel()
     }
 
-    // Fungsi Cek Status Baterai
+    fun isRunning(context: Context): Boolean {
+        val intent = Intent(context, AodTriggerReceiver::class.java)
+        val pi = PendingIntent.getBroadcast(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        return pi != null
+    }
+
     fun isCharging(context: Context): Boolean {
-        val batteryStatus: Intent? = context.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val batteryStatus: Intent? = context.registerReceiver(
+            null,
+            android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        )
         val status = batteryStatus?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
         return status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
     }
 
-    // Fungsi Jadwal Ulang (Dipanggil oleh Receiver)
     fun scheduleNext(context: Context) {
         val am = context.getSystemService(AlarmManager::class.java)
         val intent = Intent(context, AodTriggerReceiver::class.java)
@@ -55,8 +65,10 @@ object AodUtil {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Interval 20 Detik
-        val triggerAt = SystemClock.elapsedRealtime() + 20000L
+        val wakeDuration = 5000L
+        val sleepDuration = 10000L
+
+        val triggerAt = SystemClock.elapsedRealtime() + wakeDuration + sleepDuration
 
         try {
             if (am.canScheduleExactAlarms()) {

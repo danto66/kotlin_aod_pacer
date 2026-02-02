@@ -1,9 +1,7 @@
 package com.example.aodpacer
 
 import android.Manifest
-import android.content.Intent
 import android.os.Bundle
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,27 +28,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-
-        // LOGIC TAMBAHAN: JUMP START
-        // Cek saat aplikasi baru dibuka/restart, jika sedang charge, langsung gas!
-        if (AodUtil.isCharging(this)) {
-            AodUtil.startLoop(this)
-        }
-    }
-
-    // Cek juga saat aplikasi kembali dari background ke foreground
-    override fun onResume() {
-        super.onResume()
-        if (AodUtil.isCharging(this)) {
-            // Opsional: Trigger ulang untuk memastikan loop jalan
-             AodUtil.startLoop(this)
-        }
     }
 }
 
 @Composable
 fun AodControlScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    var isRunning by remember { mutableStateOf(AodUtil.isRunning(context)) }
 
     Column(
         modifier = modifier.fillMaxSize().padding(24.dp),
@@ -58,31 +42,28 @@ fun AodControlScreen(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center
     ) {
         Text("AOD Pacer", style = MaterialTheme.typography.headlineMedium)
-        Spacer(modifier = Modifier.height(32.dp))
-
-        Button(
-            onClick = {
-                AodUtil.startLoop(context)
-                Toast.makeText(context, "Loop Started Manual", Toast.LENGTH_SHORT).show()
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Test Start Loop")
-        }
-
         Spacer(modifier = Modifier.height(16.dp))
 
         Button(
             onClick = {
-                AodUtil.stopLoop(context)
-                Toast.makeText(context, "Loop Stopped Manual", Toast.LENGTH_SHORT).show()
+                if (isRunning) {
+                    AodUtil.stopLoop(context)
+                    isRunning = false
+                    Toast.makeText(context, "Stopped", Toast.LENGTH_SHORT).show()
+                } else {
+                    AodUtil.startLoop(context)
+                    isRunning = true
+                    Toast.makeText(context, "Started", Toast.LENGTH_SHORT).show()
+                }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            colors = if (isRunning) {
+                ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+            } else {
+                ButtonDefaults.buttonColors()
+            }
         ) {
-            Text("Force Stop Loop")
+            Text(if (isRunning) "Stop" else "Start")
         }
-
-        // ... (Tombol setting lainnya sama seperti sebelumnya) ...
     }
 }
